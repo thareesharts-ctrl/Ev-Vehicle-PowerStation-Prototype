@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EV Power Station Dashboard</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/chart.js/3.9.1/chart.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.4/moment.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/lodash.js/4.17.21/lodash.min.js"></script>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-light: #3b82f6;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --dark: #1e293b;
+            --light: #f8fafc;
+            --gray: #64748b;
+            --gray-light: #cbd5e1;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f1f5f9;
+            color: var(--dark);
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 1rem;
+        }
+        
+        header {
+            background-color: white;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            padding: 1rem 0;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        
+        .header-content {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: var(--primary);
+        }
+        
+        .logo svg {
+            width: 2rem;
+            height: 2rem;
+            fill: var(--primary);
+        }
+        
+        .header-actions {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+        
+        .search-bar {
+            position: relative;
+        }
+        
+        .search-bar input {
+            padding: 0.5rem 1rem 0.5rem 2.5rem;
+            border-radius: 50px;
+            border: 1px solid var(--gray-light);
+            width: 200px;
+            font-size: 0.9rem;
+        }
+        
+        .search-bar svg {
+            position: absolute;
+            left: 0.75rem;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 1rem;
+            height: 1rem;
+            fill: var(--gray);
+        }
+        
+        .btn {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 0.5rem 1rem;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        
+        .btn:hover {
+            background-color: var(--primary-light);
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 1rem;
+            margin: 1.5rem 0;
+        }
+        
+        .stat-card {
+            background: white;
+            border-radius: 8px;
+            padding: 1.25rem;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+        }
+        
+        .stat-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+        
+        .stat-title {
+            color: var(--gray);
+            font-weight: 500;
+            font-size: 0.9rem;
+            margin: 0;
+        }
+        
+        .stat-icon {
+            width: 2rem;
+            height: 2rem;
+            padding: 0.5rem;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .stat-icon.blue {
+            background-color: rgba(37, 99, 235, 0.1);
+            color: var(--primary);
+        }
+        
+        .stat-icon.green {
+            background-color: rgba(16, 185, 129, 0.1);
+            color: var(--success);
+        }
+        
+        .stat-icon.orange {
+            background-color: rgba(245, 158, 11, 0.1);
+            color: var(--warning);
+        }
+        
+        .stat-icon.red {
+            background-color: rgba(239, 68, 68, 0.1);
+            color: var(--danger);
+        }
+        
+        .stat-value {
+            font-size: 1.75rem;
+            font-weight: 600;
+            margin: 0.5rem 0;
+        }
+        
+        .stat-change {
+            display: flex;
+            align-items: center;
+            font-size: 0.85rem;
+        }
+        
+        .stat-change.positive {
+            color: var(--success);
+        }
+        
+        .stat-change.negative {
+            color: var(--danger);
+        }
+        
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+        
+        @media (max-width: 1100px) {
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        .dashboard-card {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+            padding: 1.25rem;
+        }
+        
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+        
+        .card-title {
+            font-weight: 600;
+            font-size: 1.1rem;
+            margin: 0;
+        }
+        
+        .card-actions {
+            display: flex;
+            gap: 0.5rem;
+        }
+        
+        .map-container {
+            height: 400px;
+            position: relative;
+            overflow: hidden;
+            border-radius: 8px;
+            background-color: #f8fafc;
+        }
+        
+        .chart-container {
+            height: 300px;
+        }
+        
+        .stations-table-wrapper {
+            overflow-x: auto;
+        }
+        
+        .stations-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+        }
+        
+        .stations-table th, 
+        .stations-table td {
+            padding: 0.75rem 1rem;
+            text-align: left;
+            border-bottom: 1px solid var(--gray-light);
+        }
+        
+        .stations-table th {
+            background-color: #f8fafc;
+            font-weight: 500;
+            color: var(--gray);
+        }
+        
+        .stations-table tbody tr:hover {
+            background-color: #f8fafc;
+        }
+        
+        .status-badge {
+            display: inline-block;
+            padding: 0.25rem 0.5rem;
+            border-radius: 50px;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+        
+        .status-badge.available {
+            background-color: rgba(16, 185, 129, 0.1);
+            color: var(--success);
+        }
+        
+        .status-badge.busy {
+            background-color: rgba(245, 158, 11, 0.1);
+            color: var(--warning);
+        }
+        
+        .status-badge.offline {
+            background-color: rgba(239, 68, 68, 0.1);
+            color: var(--danger);
+        }
+        
+        .station-usage-bar {
+            height: 8px;
+            background-color: var(--gray-light);
+            border-radius: 4px;
+            overflow: hidden;
+            width: 100%;
+        }
+        
+        .station-usage-progress {
+            height: 100%;
+            border-radius: 4px;
+        }
+        
+        .filter-buttons {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+        
+        .filter-btn {
+            background-color: white;
+            border: 1px solid var(--gray-light);
+            padding: 0.4rem 0.75rem;
+            border-radius: 4px;
+            font-size: 0.85rem;
+            cursor: pointer;
+        }
+        
+        .filter-btn.active {
+            background-color: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="container header-content">
+            <div class="logo">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+                    <path d="M19.5 9.5h1.5V18h-8v-1.5h6.5v-7zm-14 7H12V18H4V9.5h1.5v7zm9-12H12V3H5.5v6.5H4V1.5h10.5v3zm3 4.5h1.5v1.5H18V9zm1.5-1.5H18V6h1.5v1.5zM9 6H7.5v1.5H6V6H4.5V4.5H6V3h1.5v1.5H9V6zm9.5 12v1.5H12V18h6.5z"/>
+                </svg>
+                <span>EV Monitor</span>
+            </div>
+            <div class="header-actions">
+                <div class="search-bar">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+                        <path d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 001.48-5.34c-.47-2.78-2.79-5-5.59-5.34a6.505 6.505 0 00-7.27 7.27c.34 2.8 2.56 5.12 5.34 5.59a6.5 6.5 0 005.34-1.48l.27.28v.79l4.25 4.25c.41.41 1.08.41 1.49 0 .41-.41.41-1.08 0-1.49L15.5 14zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
+                    </svg>
+                    <input type="text" placeholder="Search stations..." id="station-search">
+                </div>
+                <button class="btn" onclick="refreshData()">Refresh Data</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-header">
+                    <h3 class="stat-title">Total Stations</h3>
+                    <div class="stat-icon blue">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 5v14"></path><path d="M5 12h14"></path>
+                        </svg>
+                    </div>
+                </div>
+                <p class="stat-value">35</p>
+                <div class="stat-change positive">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="18 15 12 9 6 15"></polyline>
+                    </svg>
+                    <span>5% from last month</span>
+                </div>
+            </div>
+            
+            <div class="stat-card">
+                <div class="stat-header">
+                    <h3 class="stat-title">Currently Active</h3>
+                    <div class="stat-icon green">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline>
+                        </svg>
+                    </div>
+                </div>
+                <p class="stat-value" id="active-stations">28</p>
+                <div class="stat-change positive">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="18 15 12 9 6 15"></polyline>
+                    </svg>
+                    <span>3% from yesterday</span>
+                </div>
+            </div>
+            
+            <div class="stat-card">
+                <div class="stat-header">
+                    <h3 class="stat-title">Current Load</h3>
+                    <div class="stat-icon orange">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M7 12l5 5 5-5"></path><path d="M7 7l5 5 5-5"></path>
+                        </svg>
+                    </div>
+                </div>
+                <p class="stat-value" id="current-load">63%</p>
+                <div class="stat-change negative">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                    <span>2% from peak hours</span>
+                </div>
+            </div>
+            
+            <div class="stat-card">
+                <div class="stat-header">
+                    <h3 class="stat-title">Sessions Today</h3>
+                    <div class="stat-icon red">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M18 20V6a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v14"></path><path d="M2 20h20"></path><path d="M14 12v.01"></path>
+                        </svg>
+                    </div>
+                </div>
+                <p class="stat-value" id="sessions-today">438</p>
+                <div class="stat-change positive">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="18 15 12 9 6 15"></polyline>
+                    </svg>
+                    <span>12% from yesterday</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="dashboard-grid">
+            <div class="dashboard-card">
+                <div class="card-header">
+                    <h2 class="card-title">Station Map</h2>
+                    <div class="card-actions">
+                        <select id="map-filter" class="filter-btn">
+                            <option value="all">All Stations</option>
+                            <option value="available">Available</option>
+                            <option value="busy">Busy</option>
+                            <option value="offline">Offline</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="map-container" id="station-map">
+                    <img src="/th.jpeg" alt="Coimbatore EV Stations Map" style="width: 100%; height: 100%; object-fit: cover;" />
+                </div>
+            </div>
+
+            <div class="dashboard-card">
+                <div class="card-header">
+                    <h2 class="card-title">Power Usage Over Time</h2>
+                    <div class="card-actions">
+                        <div class="filter-buttons">
+                            <button class="filter-btn active" data-period="day">Day</button>
+                            <button class="filter-btn" data-period="week">Week</button>
+                            <button class="filter-btn" data-period="month">Month</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <canvas id="power-usage-chart"></canvas>
+                </div>
+            </div>
+
+            <div class="dashboard-card">
+                <div class="card-header">
+                    <h2 class="card-title">Station Status</h2>
+                    <div class="card-actions">
+                        <select id="status-filter" class="filter-btn">
+                            <option value="all">All Status</option>
+                            <option value="available">Available</option>
+                            <option value="busy">Busy</option>
+                            <option value="offline">Offline</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="stations-table-wrapper">
+                    <table class="stations-table">
+                        <thead>
+                            <tr>
+                                <th>Station Name</th>
+                                <th>Location</th>
+                                <th>Status</th>
+                                <th>Power (kW)</th>
+                                <th>Usage</th>
+                            </tr>
+                        </thead>
+                        <tbody id="stations-table-body">
+                            <!-- Table rows will be populated by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="dashboard-card">
+                <div class="card-header">
+                    <h2 class="card-title">Charger Type Distribution</h2>
+                </div>
+                <div class="chart-container">
+                    <canvas id="charger-type-chart"></canvas>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // Mock data for 35 EV stations in Coimbatore
+        const stationLocations = [
+            "Singanallur", "Peelamedu", "Gandhipuram", "RS Puram", "Saibaba Colony", 
+            "Race Course", "Ganapathy", "Ukkadam", "Saravanampatti", "Hopes College",
+            "Thudiyalur", "Sundarapuram", "Vadavalli", "Kovaipudur", "Ramanathapuram",
+            "Eachanari", "Podanur", "Kuniyamuthur", "Nallampalayam", "Thondamuthur",
+            "SITRA", "Kurichi", "Sulur", "Kalapatti", "Neelambur",
+            "Kovilpalayam", "Malumichampatti", "Madukkarai", "Othakalmandapam", "Kinathukadavu",
+            "Mettupalayam Road", "Avinashi Road", "Trichy Road", "Sathy Road", "Thadagam Road"
+        ];
+
+        const chargerTypes = ["Type 2", "CHAdeMO", "CCS", "Type 2 + CCS"];
+        
+        const stationData = Array.from({ length: 35 }, (_, i) => {
+            const status = Math.random() > 0.2 ? (Math.random() > 0.4 ? "available" : "busy") : "offline";
+            const usage = status === "offline" ? 0 : status === "busy" ? Math.floor(Math.random() * 50) + 50 : Math.floor(Math.random() * 50);
+            
+            return {
+                id: i + 1,
+                name: `Station ${i + 1}`,
+                location: stationLocations[i],
+                status: status,
+                power: Math.floor(Math.random() * 100) + 20,
+                usage: usage,
+                chargerType: chargerTypes[Math.floor(Math.random() * chargerTypes.length)],
+                lastUpdated: new Date(Date.now() - Math.floor(Math.random() * 3600000)).toISOString()
+            };
+        });
+
+        // Current time data in 15-minute intervals
+        function generateTimeData() {
+            const hours = 24;
+            const data = [];
+            const now = new Date();
+            now.setMinutes(0, 0, 0);
+            
+            for (let i = 0; i < hours * 4; i++) {
+                const time = new Date(now);
+                time.setMinutes(time.getMinutes() - (hours * 4 - i) * 15);
+                
+                // Base load with morning and evening peaks
+                let baseLoad = 20 + Math.sin((i / (4 * hours)) * Math.PI * 2) * 15;
+                
+                // Morning peak (7-9 AM)
+                const hour = time.getHours();
+                if (hour >= 7 && hour <= 9) {
+                    baseLoad += 25;
+                }
+                
+                // Evening peak (5-8 PM)
+                if (hour >= 17 && hour <= 20) {
+                    baseLoad += 30;
+                }
+                
+                // Add some noise
+                const load = Math.max(10, Math.min(100, baseLoad + (Math.random() * 10 - 5)));
+                
+                data.push({
+                    time: time,
+                    load: Math.round(load)
+                });
+            }
+            
+            return data;
+        }
+
+        const powerData = generateTimeData();
+
+        // Initialize charts and tables
+        document.addEventListener('DOMContentLoaded', function() {
+            populateStationsTable();
+            initPowerUsageChart();
+            initChargerTypeChart();
+            setupEventListeners();
+            updateStats();
+        });
+
+        function populateStationsTable(filter = 'all') {
+            const tableBody = document.getElementById('stations-table-body');
+            tableBody.innerHTML = '';
+            
+            let filteredStations = stationData;
+            if (filter !== 'all') {
+                filteredStations = stationData.filter(station => station.status === filter);
+            }
+            
+            filteredStations.forEach(station => {
+                const row = document.createElement('tr');
+                
+                const getStatusClass = (status) => {
+                    switch(status) {
+                        case 'available': return 'available';
+                        case 'busy': return 'busy';
+                        case 'offline': return 'offline';
+                        default: return '';
+                    }
+                };
+                
+                const getUsageColor = (usage) => {
+                    if (usage < 30) return '#10b981';
+                    if (usage < 70) return '#f59e0b';
+                    return '#ef4444';
+                };
+                
+                row.innerHTML = `
+                    <td>${station.name}</td>
+                    <td>${station.location}</td>
+                    <td><span class="status-badge ${getStatusClass(station.status)}">${station.status.charAt(0).toUpperCase() + station.status.slice(1)}</span></td>
+                    <td>${station.power} kW</td>
+                    <td>
+                        <div class="station-usage-bar">
+                            <div class="station-usage-progress" style="width: ${station.usage}%; background-color: ${getUsageColor(station.usage)};"></div>
+                        </div>
+                    </td>
+                `;
+                
+                tableBody.appendChild(row);
+            });
+        }
+
+        function initPowerUsageChart() {
+            const ctx = document.getElementById('power-usage-chart').getContext('2d');
+            
+            const labels = powerData.map(data => {
+                return moment(data.time).format('HH:mm');
+            });
+            
+            const data = powerData.map(data => data.load);
+            
+            const powerChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Power Usage (kW)',
+                        data: data,
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        tension: 0.4,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        intersect: false,
+                        mode: 'index'
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Power (kW)'
+                            }
+                        },
+                        x: {
+                            ticks: {
+                                maxTicksLimit: 12,
+                                maxRotation: 0
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    }
+                }
+            });
+            
+            // Store chart in window for access in event listeners
+            window.powerChart = powerChart;
+        }
+
+        function initChargerTypeChart() {
+            const ctx = document.getElementById('charger-type-chart').getContext('2d');
+            
+            // Count charger types
+            const chargerCounts = {};
+            stationData.forEach(station => {
+                chargerCounts[station.chargerType] = (chargerCounts[station.chargerType] || 0) + 1;
+            });
+            
+            const chargerTypeChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(chargerCounts),
+                    datasets: [{
+                        data: Object.values(chargerCounts),
+                        backgroundColor: [
+                            '#3b82f6',
+                            '#10b981',
+                            '#f59e0b',
+                            '#8b5cf6'
+                        ],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'right'
+                        }
+                    }
+                }
+            });
+        }
+
+        function setupEventListeners() {
+            // Status filter change
+            document.getElementById('status-filter').addEventListener('change', function(e) {
+                populateStationsTable(e.target.value);
+            });
+            
+            // Map filter change
+            document.getElementById('map-filter').addEventListener('change', function(e) {
+                // In a real implementation, this would filter the markers on the map
+                console.log('Map filter changed to:', e.target.value);
+            });
+            
+            // Chart period filter buttons
+            document.querySelectorAll('.filter-buttons .filter-btn').forEach(button => {
+                button.addEventListener('click', function() {
+                    // Remove active class from all buttons
+                    document.querySelectorAll('.filter-buttons .filter-btn').forEach(btn => {
+                        btn.classList.remove('active');
+                    });
+                    
+                    // Add active class to clicked button
+                    this.classList.add('active');
+                    
+                    const period = this.getAttribute('data-period');
+                    updateChartData(period);
+                });
+            });
+            
+            // Search station
+            document.getElementById('station-search').addEventListener('input', function(e) {
+                const searchTerm = e.target.value.toLowerCase();
+                const rows = document.getElementById('stations-table-body').querySelectorAll('tr');
+                
+                rows.forEach(row => {
+                    const stationName = row.querySelector('td:first-child').textContent.toLowerCase();
+                    const location = row.querySelector('td:nth-child(2)').textContent.toLowerCase();
+                    
+                    if (stationName.includes(searchTerm) || location.includes(searchTerm)) {
+                        row.style.display = '';
+                    } else {
+                        row.style.display = 'none';
+                    }
+                });
+            });
+        }
+
+        function updateChartData(period) {
+            let filteredData;
+            const chart = window.powerChart;
+            
+            switch(period) {
+                case 'day':
+                    filteredData = powerData;
+                    break;
+                case 'week':
+                    // Generate weekly data (simulate)
+                    filteredData = generateWeeklyData();
+                    break;
+                case 'month':
+                    // Generate monthly data (simulate)
+                    filteredData = generateMonthlyData();
+                    break;
+            }
+            
+            // Update chart data
+            chart.data.labels = filteredData.map(data => {
+                if (period === 'day') {
+                    return moment(data.time).format('HH:mm');
+                } else if (period === 'week') {
+                    return moment(data.time).format('ddd');
+                } else {
+                    return moment(data.time).format('DD MMM');
+                }
+            });
+            
+            chart.data.datasets[0].data = filteredData.map(data => data.load);
+            chart.update();
+        }
+
+        function generateWeeklyData() {
+            const data = [];
+            const now = new Date();
+            
+            // Start from beginning of the week
+            const startOfWeek = new Date(now);
+            startOfWeek.setDate(now.getDate() - now.getDay());
+            startOfWeek.setHours(0, 0, 0, 0);
+            
+            // Generate data points every 3 hours for a week
+            for (let i = 0; i < 7 * 8; i++) {
+                const time = new Date(startOfWeek);
+                time.setHours(time.getHours() + i * 3);
+                
+                // Create varying load based on day of week and hour
+                const dayFactor = time.getDay() >= 1 && time.getDay() <= 5 ? 1 : 0.7; // Weekday vs weekend
+                const hourFactor = getHourFactor(time.getHours());
+                
+                const baseLoad = 40 * dayFactor * hourFactor;
+                const randomFactor = Math.random() * 10 - 5;
+                
+                data.push({
+                    time: time,
+                    load: Math.round(Math.max(10, Math.min(100, baseLoad + randomFactor)))
+                });
+            }
+            
+            return data;
+        }
+
+        function generateMonthlyData() {
+            const data = [];
+            const now = new Date();
+            
+            // Start from beginning of the month
+            const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+            
+            // Generate one data point per day
+            const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+            
+            for (let i = 0; i < daysInMonth; i++) {
+                const time = new Date(startOfMonth);
+                time.setDate(time.getDate() + i);
+                
+                // Create varying load based on day of week
+                const dayFactor = time.getDay() >= 1 && time.getDay() <= 5 ? 1 : 0.8; // Weekday vs weekend
+                const baseLoad = 50 * dayFactor;
+                const randomFactor = Math.random() * 15 - 7.5;
+                
+                data.push({
+                    time: time,
+                    load: Math.round(Math.max(20, Math.min(100, baseLoad + randomFactor)))
+                });
+            }
+            
+            return data;
+        }
+        
+        function getHourFactor(hour) {
+            // Morning peak (7-9 AM)
+            if (hour >= 7 && hour <= 9) {
+                return 1.4;
+            }
+            
+            // Evening peak (5-8 PM)
+            if (hour >= 17 && hour <= 20) {
+                return 1.6;
+            }
+            
+            // Night time (11 PM - 5 AM)
+            if (hour >= 23 || hour <= 5) {
+                return 0.5;
+            }
+            
+            // Regular hours
+            return 1.0;
+        }
+        
+        function updateStats() {
+            // Calculate real-time stats
+            const activeStations = stationData.filter(station => station.status !== 'offline').length;
+            document.getElementById('active-stations').textContent = activeStations;
+            
+            // Calculate average load
+            const totalUsage = stationData.reduce((sum, station) => sum + station.usage, 0);
+            const avgLoad = Math.round(totalUsage / stationData.length);
+            document.getElementById('current-load').textContent = avgLoad + '%';
+            
+            // Simulate sessions count increasing over time
+            let sessionCount = parseInt(document.getElementById('sessions-today').textContent);
+            setInterval(() => {
+                // Add 1-3 sessions randomly every minute
+                if (Math.random() > 0.85) {
+                    sessionCount += Math.floor(Math.random() * 3) + 1;
+                    document.getElementById('sessions-today').textContent = sessionCount;
+                }
+            }, 60000);
+        }
+        
+        function refreshData() {
+            // Simulate data refresh
+            stationData.forEach(station => {
+                if (Math.random() > 0.7) {  // Only update some stations
+                    const prevStatus = station.status;
+                    
+                    // Update status randomly but realistically
+                    if (prevStatus === 'offline') {
+                        // 20% chance of offline station coming back online
+                        if (Math.random() > 0.8) {
+                            station.status = 'available';
+                            station.usage = Math.floor(Math.random() * 30);
+                        }
+                    } else if (prevStatus === 'available') {
+                        // Available stations might become busy or rarely go offline
+                        const rand = Math.random();
+                        if (rand > 0.8) {
+                            station.status = 'busy';
+                            station.usage = Math.floor(Math.random() * 30) + 50;
+                        } else if (rand > 0.95) {
+                            station.status = 'offline';
+                            station.usage = 0;
+                        } else {
+                            // Just update usage
+                            station.usage = Math.floor(Math.random() * 40);
+                        }
+                    } else if (prevStatus === 'busy') {
+                        // Busy stations might become available or rarely go offline
+                        const rand = Math.random();
+                        if (rand > 0.7) {
+                            station.status = 'available';
+                            station.usage = Math.floor(Math.random() * 30);
+                        } else if (rand > 0.95) {
+                            station.status = 'offline';
+                            station.usage = 0;
+                        } else {
+                            // Just update usage
+                            station.usage = Math.floor(Math.random() * 30) + 50;
+                        }
+                    }
+                    
+                    station.lastUpdated = new Date().toISOString();
+                }
+            });
+            
+            // Update table and stats
+            const currentFilter = document.getElementById('status-filter').value;
+            populateStationsTable(currentFilter);
+            updateStats();
+            
+            // Update power chart with latest data point
+            const chart = window.powerChart;
+            const currentPeriod = document.querySelector('.filter-buttons .filter-btn.active').getAttribute('data-period');
+            
+            if (currentPeriod === 'day') {
+                const lastData = powerData[powerData.length - 1];
+                const newData = {
+                    time: new Date(),
+                    load: Math.round(lastData.load + (Math.random() * 10 - 5))
+                };
+                
+                powerData.push(newData);
+                powerData.shift(); // Remove oldest data point
+                
+                chart.data.labels = powerData.map(data => moment(data.time).format('HH:mm'));
+                chart.data.datasets[0].data = powerData.map(data => data.load);
+                chart.update();
+            }
+            
+            // Show feedback to user
+            const btn = document.querySelector('.btn');
+            const originalText = btn.textContent;
+            btn.textContent = 'Updated!';
+            setTimeout(() => {
+                btn.textContent = originalText;
+            }, 2000);
+        }
+        
+        // Initialize with a data refresh every minute
+        setInterval(refreshData, 60000);
+    </script>
+</body>
+</html>
